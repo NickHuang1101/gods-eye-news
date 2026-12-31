@@ -69,3 +69,4 @@ article .meta a { color:var(--accent); margin-left:10px; }
 [data-look=game] .seg button { border-radius:8px; }
 [data-look=game] h1 { font-weight:900; }
 [data-look=game] article h4 { font-weight:700; }
+#update { bottom:auto; top:72px; background:var(--ink); color:var(--card); font-weight:600; }

@@ -1,6 +1,7 @@
 import * as maplibregl from '/vendor/maplibre-gl.mjs';
 import { addGame } from '/game.js';
 import { addRelief, legend } from '/relief.js';
+import { resume, watchVersion } from '/update.js';
 import { THEMES, applyTheme } from '/themes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,7 +37,7 @@ function toast(msg) {
 
 const style = await loadStyle();
 const map = new maplibregl.Map({
-  container: 'map', style, center: [112, 22], zoom: 2.4, pitch: 48, maxPitch: 70, minZoom: 1.2,
+  container: 'map', style, center: [112, 22], zoom: 2.4, pitch: 48, ...resume?.view, maxPitch: 70, minZoom: 1.2,
   attributionControl: { compact: true, customAttribution: '地名 © OpenStreetMap 貢獻者' },
 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
@@ -116,6 +117,7 @@ map.on('load', () => {
   ready = true;
   refresh();
   document.body.dataset.ready = '1';
+  if (resume?.place) open(...resume.place);
 });
 
 /** 低縮放時點到的是整個國家。 */
@@ -178,7 +180,9 @@ const el = (tag, props = {}, ...kids) => {
 };
 
 let current;
+let opened = null;
 async function open(params, at = null) {
+  opened = [params, at && { lng: at.lng, lat: at.lat }];
   current?.abort();
   const ctl = current = new AbortController();
   $('panel').hidden = false;
@@ -254,6 +258,7 @@ function renderNews(news, place) {
 }
 
 $('close').onclick = () => {
+  opened = null;
   current?.abort();
   $('panel').hidden = true;
   document.body.classList.remove('panel-open');
@@ -288,3 +293,8 @@ $('search').addEventListener('submit', async (e) => {
 document.addEventListener('click', (e) => { if (!$('search').contains(e.target)) $('results').hidden = true; });
 
 if (location.hash === '#debug') window.__map = map;
+
+watchVersion($('update'), () => ({
+  view: { center: map.getCenter().toArray(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() },
+  place: opened,
+}));

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, normalize, sep } from 'node:path';
@@ -11,6 +13,10 @@ const dir = (p) => fileURLToPath(new URL(p, import.meta.url));
 const ROOTS = { '/vendor/': dir('./node_modules/maplibre-gl/dist/'), '/': dir('./public/') };
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.geojson': 'application/json', '.svg': 'image/svg+xml' };
 
+// 版本由程式內容算出；內容一變，已開啟的網頁就會知道要重新整理
+const VERSION = ['./server.js', './package-lock.json', ...['./lib/', './public/', './data/'].flatMap((d) => readdirSync(dir(d)).sort().map((f) => d + f))]
+  .reduce((h, f) => h.update(f).update(readFileSync(dir(f))), createHash('sha256')).digest('hex').slice(0, 12);
+
 class BadRequest extends Error {}
 
 function coords(p) {
@@ -21,6 +27,7 @@ function coords(p) {
 }
 
 const api = {
+  '/api/version': async () => ({ version: VERSION }),
   '/api/place': async (p) => {
     if (p.has('cc')) return { place: locateCountry(p.get('cc')) };
     const level = p.get('level');
@@ -48,7 +55,7 @@ async function file(path) {
 
 createServer(async (req, res) => {
   const send = (code, body, type = 'application/json') => {
-    res.writeHead(code, { 'Content-Type': `${type}; charset=utf-8`, 'X-Content-Type-Options': 'nosniff' });
+    res.writeHead(code, { 'Content-Type': `${type}; charset=utf-8`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' });
     res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
   };
   try {
