@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deaths, isStale, severity, similar, typeOf } from '../lib/classify.js';
-import { group, locateTitle } from '../lib/events.js';
-import { merge } from '../lib/news.js';
+import { group, locateTitle, townIn } from '../lib/events.js';
+import { bingQuery, merge } from '../lib/news.js';
 import { retry } from '../lib/translate.js';
 
 const now = Date.parse('2026-12-31T05:00:00Z');
@@ -47,4 +47,13 @@ test('翻譯短暫出錯會重試，限流則停下來', async () => {
   n = 0;
   await assert.rejects(retry(async () => { n++; throw new Error('x 回應 429'); }, [1, 1]));
   assert.equal(n, 1);
+});
+test('球隊名不當成地點；城市可從摘要補上', () => {
+  assert.notEqual(locateTitle('巴西桑托斯門將翻船罹難')?.name, '桑托斯');
+  assert.notEqual(locateTitle('桑托斯25歲門將罹難 巴西足協哀悼')?.name, '桑托斯');
+  assert.equal(townIn('DE', '德國漢堡一棟公寓爆炸，柏林派員支援')?.name, '漢堡');
+  assert.equal(townIn('DE', '柏林表示關切'), null);
+});
+test('Bing 查詢不重複同一個地名', () => {
+  assert.equal(bingQuery([{ native: '日本' }, { native: '大阪府' }, { native: '大阪市' }]), '大阪');
 });
