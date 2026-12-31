@@ -89,22 +89,16 @@ export function paint(canvas, s, klass, names, pal, roads, blur2) {
   }
   g.globalAlpha = 1;
 
-  // 草叢、小花、彩色糖粒或紙花；位置固定在世界座標上
+  // 草叢和小花；位置固定在世界座標上
   if (!pal.bits) return;
-  const step = pal.texture === 'tuft' ? 17 : 13; const gx = s.c0 * s.sub; const gy = s.r0 * s.sub;
+  const step = 17; const gx = s.c0 * s.sub; const gy = s.r0 * s.sub;
   for (let Y = Math.ceil(gy / step); Y * step < gy + h; Y++) for (let X = Math.ceil(gx / step); X * step < gx + w; X++) {
     const r = spot(X, Y); const x = X * step - gx + (spot(X, Y + 0.5) - 0.5) * step; const y = Y * step - gy + (spot(X + 0.5, Y) - 0.5) * step;
     const i = Math.round(y) * w + Math.round(x);
     if (r > 0.55 || !(near[i] > 0.85)) continue;
     const kind = names[klass[i]];
-    if (pal.texture === 'tuft') {
-      if (kind === 'snow' || kind === 'tundra') continue;
-      if (r < 0.09 && kind !== 'desert') { g.fillStyle = pal.bits[Math.floor(r * 99) % pal.bits.length]; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.571) * 1.3, y + Math.sin(k * 1.571) * 1.3, 1, 0, 6.3); g.fill(); } continue; }
-      g.strokeStyle = kind === 'desert' ? 'rgba(190,120,30,.45)' : 'rgba(30,120,40,.38)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - 2.5, y - 2); g.lineTo(x - 1, y + 1); g.moveTo(x, y - 3); g.lineTo(x, y + 1); g.moveTo(x + 2.5, y - 2); g.lineTo(x + 1, y + 1); g.stroke();
-    } else {
-      g.save(); g.translate(x, y); g.rotate(r * 40); g.fillStyle = pal.bits[Math.floor(r * 997) % pal.bits.length];
-      if (pal.texture === 'confetti' && r < 0.2) { g.beginPath(); g.arc(0, 0, 1.9, 0, 6.3); g.fill(); } else { g.beginPath(); g.roundRect(-3, -1.1, 6, 2.2, 1.1); g.fill(); }
-      g.restore();
-    }
+    if (kind === 'snow' || kind === 'tundra') continue;
+    if (r < 0.09 && kind !== 'desert') { g.fillStyle = pal.bits[Math.floor(r * 99) % pal.bits.length]; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.571) * 1.3, y + Math.sin(k * 1.571) * 1.3, 1, 0, 6.3); g.fill(); } continue; }
+    g.strokeStyle = kind === 'desert' ? 'rgba(190,120,30,.45)' : 'rgba(30,120,40,.38)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x - 2.5, y - 2); g.lineTo(x - 1, y + 1); g.moveTo(x, y - 3); g.lineTo(x, y + 1); g.moveTo(x + 2.5, y - 2); g.lineTo(x + 1, y + 1); g.stroke();
   }
 }

@@ -7,7 +7,7 @@ import { buildSync } from 'esbuild';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright-core');
 const js = buildSync({ entryPoints: ['scripts/sprites/render-cute.js'], bundle: true, write: false, format: 'iife' }).outputFiles[0].text;
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-await Promise.all(['travel', 'candy', 'party'].map(async (set) => {
+await Promise.all(['travel'].map(async (set) => {
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.error(set, e.message));
   await page.setContent('<body></body>');

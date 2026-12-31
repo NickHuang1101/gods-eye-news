@@ -49,52 +49,6 @@ export const THEMES = {
       } },
     },
   },
-  candy: {
-    name: '糖果樂園',
-    day: {
-      sea: '#7fdcf5', ground: '#ffd0e2', green: '#c2f0cf', road: '#ffffff', line: '#ff8fb8',
-      blocks: ['#ffb3cf', '#fff0b8', '#b8f0dc', '#d4c0ff', '#ffffff'],
-      hover: '#ffffff', picked: '#ffe35c', text: '#7a3358', halo: '#ffffff', sky: '#ffe6f3',
-      card: '#fffafd', ink: '#75305a', edge: '#ffb3d1', dim: '#8d5676', accent: '#cf2f6f', light: 0.25, dusk: true,
-      game: { set: 'candy', ground: {
-        thick: 6, relief: 0.2, texture: 'sprinkle', bits: ['#ff5d8f', '#4cc9f0', '#ffd23f', '#6fdc8c', '#b388ff', '#ffffff'], deep: '#6fd2f2', sea: '#86e0f7', shallow: '#b9f1fb', foam: '#ffffff', rim: '#fff6fb', cliff: '#d9975c', road: '#fff6fb',
-        grass: '#c9f3c4', dry: '#fff0ad', desert: '#ffdc9c', tundra: '#ecf6ff', forest: '#b2efcf', jungle: '#9fe9c4', snow: '#ffffff',
-      } },
-    },
-    night: {
-      sea: '#6f7be0', ground: '#c79ae0', green: '#9aa9e8', road: '#fff0c0', line: '#ffd3f0',
-      blocks: ['#ffc2e0', '#fff0b8', '#c0d8ff', '#dcc4ff', '#ffeac0'],
-      hover: '#ffffff', picked: '#ffe35c', text: '#ffffff', halo: '#5b3f9c', sky: '#c3a0f5',
-      card: '#7650bd', ink: '#ffffff', edge: '#c9a0f5', dim: '#f3e6ff', accent: '#ffe07a', light: 0.25,
-      game: { set: 'candy', ground: {
-        thick: 6, relief: 0.2, texture: 'sprinkle', bits: ['#ff9cc4', '#9be4ff', '#ffe58a', '#b0f0c0', '#d8c0ff', '#ffffff'], deep: '#6470d8', sea: '#7582e6', shallow: '#a0acf5', foam: '#f3e9ff', rim: '#f3dcff', cliff: '#8a5aa8', road: '#ffeefa',
-        grass: '#9cb4e6', dry: '#c8b4e0', desert: '#dcb4d4', tundra: '#dcdcff', forest: '#8fa6e4', jungle: '#839ae0', snow: '#f4f0ff',
-      } },
-    },
-  },
-  party: {
-    name: '氣球派對',
-    day: {
-      sea: '#3cc8f0', ground: '#fff0a8', green: '#b5ec8a', road: '#ffffff', line: '#ff7fae',
-      blocks: ['#ff9cb4', '#ffe27a', '#8ce0c8', '#b9a0ff', '#ffffff'],
-      hover: '#ffffff', picked: '#ff9ccf', text: '#3d3a7c', halo: '#ffffff', sky: '#d8f4ff',
-      card: '#ffffff', ink: '#38357a', edge: '#ffc93c', dim: '#625f99', accent: '#d42a5b', light: 0.25, dusk: true,
-      game: { set: 'party', ground: {
-        thick: 7, relief: 0.2, texture: 'confetti', bits: ['#ff5f7e', '#3fb8ff', '#ffb02e', '#4fd18b', '#a07bff', '#ffffff'], deep: '#29b6ea', sea: '#42cbf2', shallow: '#92e8fa', foam: '#ffffff', rim: '#ffffff', cliff: '#ff8fb0', road: '#ffffff',
-        grass: '#c4f08a', dry: '#fff08a', desert: '#ffd873', tundra: '#e6efff', forest: '#9fe67c', jungle: '#7edc86', snow: '#ffffff',
-      } },
-    },
-    night: {
-      sea: '#4f5cd6', ground: '#9f8ae6', green: '#8198e8', road: '#fff0b0', line: '#ffc4e4',
-      blocks: ['#ffb4d0', '#ffe88a', '#a8dcff', '#cdb4ff', '#fff0c0'],
-      hover: '#ffffff', picked: '#ffe35c', text: '#ffffff', halo: '#3f3a94', sky: '#a38df5',
-      card: '#5a4cc0', ink: '#ffffff', edge: '#ffc93c', dim: '#e8e3ff', accent: '#ffe07a', light: 0.25,
-      game: { set: 'party', ground: {
-        thick: 7, relief: 0.2, texture: 'confetti', bits: ['#ff9cb4', '#9bdcff', '#ffd88a', '#a8f0c4', '#d4c0ff', '#ffffff'], deep: '#4450cc', sea: '#5563de', shallow: '#8c9af5', foam: '#f0ecff', rim: '#e8dcff', cliff: '#b05aa8', road: '#ffffff',
-        grass: '#8fa6ea', dry: '#b8aee6', desert: '#d8b0dc', tundra: '#d4daff', forest: '#7f98e6', jungle: '#748ee0', snow: '#f0eeff',
-      } },
-    },
-  },
   atlas: {
     name: '自然地圖集',
     day: {

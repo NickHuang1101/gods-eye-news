@@ -1,4 +1,4 @@
-// 可愛風格的立體模型，造型都是自行設計：環遊世界與繪本世界（travel）、糖果樂園（candy）、氣球派對（party）。由 scripts/build-sprites.js 執行。
+// 可愛風格的立體模型，造型都是自行設計：環遊世界與繪本世界共用（travel）。由 scripts/build-sprites.js 執行。
 import * as T from 'three';
 
 let seed = 1;
@@ -48,29 +48,7 @@ const islePine = (g, x, z, h) => isleBig(g, x, z, h, '#4dbb86', '#3fac7a');
 const isleSnow = (g, x, z, h) => isleBig(g, x, z, h, '#ffffff', '#9ddcd8');
 const islePalm = (g, x, z, h) => { rod(g, 0.05, h * 0.8, '#c08a55', x, 0, z, 0.035); for (let i = 0; i < 7; i++) { const a = i * 0.898; const o = ball(g, h * 0.24, pick(['#4cc26a', '#5fd07a']), x + Math.cos(a) * h * 0.2, h * 0.8, z + Math.sin(a) * h * 0.2, 1, 0.22, 0.42); o.rotation.set(0, -a, -0.45); } ball(g, h * 0.07, '#ff9d4d', x + 0.05, h * 0.74, z + 0.08); ball(g, h * 0.07, '#ff9d4d', x - 0.05, h * 0.73, z + 0.08); };
 
-// ---- 糖果樂園 ----
-function swirl(g, x, z, r, h, color, topping) { // 霜淇淋
-  const n = 5; for (let i = 0; i < n; i++) { const k = 1 - i / n; ball(g, r * (0.35 + 0.65 * k), i % 2 ? color[1] : color[0], x + Math.sin(i * 2) * 0.03, h * (0.08 + i * 0.185), z, 1, 0.42 * (h / r) * 0.5, 1); }
-  cone(g, r * 0.22, h * 0.25, color[0], x, h * 0.86, z); if (topping) ball(g, r * 0.17, topping, x, h * 1.12, z);
-  sprinkles(g, x, z, r, h * 0.8);
-}
-function sprinkles(g, x, z, r, h) { for (let i = 0; i < 12; i++) { const a = between(-1.2, 1.2); const e = between(0.25, 1.1); const o = add(g, new T.CapsuleGeometry(0.022, 0.07, 3, 8), pick(['#ff5d8f', '#4cc9f0', '#ffd23f', '#7ae582', '#b388ff']), x + r * 1.0 * Math.sin(a) * Math.cos(e), h * Math.sin(e), z + r * 1.0 * Math.cos(a) * Math.cos(e)); o.rotation.set(rnd() * 3, 0, rnd() * 3); } }
-function scoop(g, x, z, r, h, color, sauce, cherry, smile) { dome(g, x, z, r, h, color, sauce, smile); sprinkles(g, x, z, r * 0.98, h * 0.98); if (cherry) { ball(g, r * 0.19, '#ff3d5e', x, h * 1.1, z); const s = rod(g, 0.014, r * 0.32, '#5fae4b', x, h * 1.16, z); s.rotation.z = -0.3; } }
-const CANDY = { peak: ['#d9b8ff', '#ffffff'], bare: ['#ffb3cf', '#fff3e0'], green: ['#a4ecc6', '#7a4a35'], ice: ['#bdeaff', '#ffffff'], mesa: ['#ffcf8a', '#8a4f33'] };
-const sweets = (i, k) => () => { const g = new T.Group(); const [c, sauce] = CANDY[k]; const top = Math.max(...SHAPES[i].map((s) => s[3])); SHAPES[i].forEach(([x, z, r, h], j) => { if ((i + j) % 2 === 1 && k !== 'mesa') swirl(g, x, z, r * 0.92, h, [c, sauce === '#7a4a35' ? '#d8f8e6' : '#fff6fb'], h === top ? '#ff3d5e' : null); else scoop(g, x, z, r, h, c, sauce, h === top, h === top); }); return g; };
-const lolly = (g, x, z, h) => { rod(g, 0.028, h * 0.6, '#ffffff', x, 0, z); const c = pick([['#ff6f9f', '#ffffff'], ['#54c8f0', '#ffffff'], ['#ffc93c', '#fff6d0'], ['#9b7bff', '#efe6ff'], ['#5fd68b', '#eafff0']]); for (let i = 0; i < 4; i++) { const o = add(g, new T.CylinderGeometry(h * (0.3 - i * 0.075), h * (0.3 - i * 0.075), 0.09 + i * 0.02, 28), c[i % 2], x, h * 0.74, z); o.rotation.x = 1.05; } };
-const floss = (colors) => (g, x, z, h) => { cone(g, 0.07, h * 0.45, '#fff1d6', x, 0, z).rotation.x = Math.PI; const c = pick(colors); for (const [a, b, r] of [[0, 0.62, 0.3], [-0.2, 0.52, 0.2], [0.2, 0.54, 0.2], [0.03, 0.84, 0.2]]) ball(g, h * r, M(c, { roughness: 1 }), x + a * h, b * h, z + 0.02); };
-const cane = (a) => (g, x, z, h) => { for (let i = 0; i < 7; i++) rod(g, 0.05, h * 0.1, i % 2 ? '#ffffff' : a, x, h * 0.1 * i, z); for (let i = 0; i < 7; i++) { const t = (i / 6) * Math.PI; ball(g, 0.055, i % 2 ? a : '#ffffff', x + 0.12 - Math.cos(t) * 0.12, h * 0.7 + Math.sin(t) * 0.13, z); } };
-const macaron = (g, x, z, h) => { const c = pick(['#ffa9c6', '#a7e8c5', '#ffe08a', '#c9b3ff']); ball(g, h * 0.36, c, x, h * 0.42, z, 1, 0.45, 1); ball(g, h * 0.35, '#fffaf0', x, h * 0.28, z, 1, 0.25, 1); ball(g, h * 0.36, c, x, h * 0.14, z, 1, 0.42, 1); };
-
-// ---- 氣球派對 ----
 const POP = ['#ff5f7e', '#ffb02e', '#ffe14d', '#4fd18b', '#3fb8ff', '#a07bff', '#ff8ad0'];
-const HAT = { peak: ['#8f7bff', '#ffffff', '#5cc8ff'], bare: ['#ffb02e', '#fff2c2', '#ff7f6e'], green: ['#4fd18b', '#e9ffd9', '#ffe14d'], ice: ['#6fd3ff', '#ffffff', '#c7efff'], mesa: ['#ff7f6e', '#ffe7a8', '#ffb02e'] };
-function hat(g, x, z, r, h, c, smile) { const n = 6; for (let i = 0; i < n; i++) { const a = r * (1 - i / n); const b = r * (1 - (i + 1) / n); add(g, new T.CylinderGeometry(Math.max(0.03, b), a, h / n + 0.004, 40), c[i % c.length], x, (h * (i + 0.5)) / n, z); } ball(g, r * 0.2, '#fff6a8', x, h * 1.03, z); for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; ball(g, 0.075, pick(POP), x + Math.cos(a) * r, 0.05, z + Math.sin(a) * r); } if (smile) for (const s of [-1, 1]) { ball(g, 0.075, INK, x + s * 0.17, h * 0.4, z + r * 0.62, 1, 1.3, 1); ball(g, 0.07, '#ff9bb0', x + s * 0.33, h * 0.29, z + r * 0.67, 1.2, 0.7, 1); } }
-const hats = (i, k) => () => { const g = new T.Group(); const top = Math.max(...SHAPES[i].map((s) => s[3])); SHAPES[i].forEach(([x, z, r, h], j) => { const c = HAT[k]; hat(g, x, z, r * 0.88, h * 1.15, j % 2 ? [c[1], c[2], c[0]] : c, h === top); }); return g; };
-const balloon = (n, colors = POP) => (g, x, z, h) => { for (let i = 0; i < n; i++) { const a = n === 1 ? 0 : i * (6.283 / n) + rnd(); const d = n === 1 ? 0 : 0.16; const bx = x + Math.cos(a) * d; const bz = z + Math.sin(a) * d * 0.7; const y = h * (0.72 + rnd() * 0.25); const s = add(g, new T.CylinderGeometry(0.009, 0.009, y, 5), '#ffffff', (bx + x) / 2, y / 2, (bz + z) / 2); s.rotation.z = -(bx - x) / y; const c = pick(colors); ball(g, h * 0.2, M(c, { roughness: 0.25 }), bx, y, bz, 1, 1.22, 1); ball(g, h * 0.04, '#ffffff', bx - h * 0.07, y + h * 0.1, bz + h * 0.16); cone(g, h * 0.05, h * 0.07, c, bx, y - h * 0.29, bz); } };
-const gift = (g, x, z, h) => { const c = pick(POP); const s = h * 0.5; add(g, new T.BoxGeometry(s, s, s), c, x, s / 2, z).rotation.y = 0.4; add(g, new T.BoxGeometry(s * 1.03, s * 1.03, s * 0.2), '#fff', x, s / 2, z).rotation.y = 0.4; for (const k of [-1, 1]) ball(g, s * 0.2, '#fff', x + k * s * 0.2, s * 1.1, z, 1.2, 0.7, 0.6); };
-const pinwheel = (g, x, z, h) => { rod(g, 0.022, h * 0.7, '#ffffff', x, 0, z); for (let i = 0; i < 6; i++) { const a = i * 1.047; const o = ball(g, h * 0.14, POP[i], x + Math.cos(a) * h * 0.16, h * 0.74 + Math.sin(a) * h * 0.16, z + 0.03, 1.2, 0.6, 0.3); o.rotation.z = a; } ball(g, h * 0.06, '#ffe14d', x, h * 0.74, z + 0.09); };
 
 // ---- 環遊世界 ----
 const ROCKY = { peak: ['#8f9db8', '#ffffff', 0.5], bare: ['#c2a27c', '#d9c29c', 0.8], green: ['#6fbf4f', '#8bd35f', 0.62], ice: ['#a9cdea', '#ffffff', 0.25], mesa: ['#e39a4c', '#f7c66b', 0.6] };
@@ -153,11 +131,6 @@ function cottage(g, x, z, s, ry, wall, roof, on, trim) {
 }
 const village = (walls, roofs, trim) => (on) => { const g = new T.Group(); [[-0.6, -0.15, 0.85, 0.3], [0.1, -0.4, 1, 0], [0.7, 0.05, 0.8, -0.3], [-0.05, 0.42, 0.75, 0.1]].forEach(([x, z, s, r], i) => cottage(g, x, z, s, r, walls[i % walls.length], roofs[i % roofs.length], on, trim)); return g; };
 const palace = (wall, roofs, trim) => (on) => { const g = new T.Group(); for (const [x, z, r, h, i] of [[-0.8, 0.1, 0.24, 0.85, 0], [0.8, 0.1, 0.24, 0.85, 1], [-0.42, -0.25, 0.26, 1.25, 2], [0.42, -0.25, 0.26, 1.25, 3], [0, -0.1, 0.36, 1.45, 4]]) { rod(g, r, h, wall, x, 0, z); if (trim) for (let k = 0; k < 10; k++) ball(g, 0.055, trim, x + Math.cos(k * 0.628) * r, h, z + Math.sin(k * 0.628) * r); cone(g, r * 1.3, h * 0.45, roofs[i % roofs.length], x, h, z); ball(g, 0.06, '#ffe14d', x, h * 1.47, z); add(g, new T.CylinderGeometry(0.055, 0.055, 0.05, 14), glow(on), x, h * 0.72, z + r).rotation.x = Math.PI / 2; } add(g, new T.BoxGeometry(1.5, 0.42, 0.3), wall, 0, 0.21, 0.2); const d = add(g, new T.CylinderGeometry(0.17, 0.17, 0.05, 20), '#a8694a', 0, 0.2, 0.36); d.rotation.x = Math.PI / 2; return g; };
-function cake(on) { const g = new T.Group(); [[1, 0.42, '#ffb3cf'], [0.72, 0.4, '#fff3dc'], [0.44, 0.36, '#a9e8ff']].reduce((y, [r, h, c]) => { rod(g, r, h, c, 0, y, 0); for (let i = 0; i < 16; i++) ball(g, r * 0.13, '#ffffff', Math.cos(i * 0.3927) * r * 0.96, y + h, Math.sin(i * 0.3927) * r * 0.96); return y + h; }, 0); for (const [x, z, c] of [[-0.2, 0.1, '#ff5d8f'], [0.2, 0.1, '#4cc9f0'], [0, -0.12, '#ffd23f']]) { rod(g, 0.035, 0.32, c, x, 1.18, z); ball(g, 0.06, on ? glow(true) : '#ff9d3c', x, 1.56, z, 0.8, 1.5, 0.8); } for (let i = 0; i < 5; i++) ball(g, 0.09, '#ff3d5e', -0.56 + i * 0.28, 0.9, 0.5 - Math.abs(i - 2) * 0.03); return g; }
-function tent(g, x, z, r, h, c, on) { const seg = 16; for (let i = 0; i < seg; i++) { const m = i % 2 ? '#ffffff' : c; const w = add(g, new T.CylinderGeometry(r, r, h * 0.45, 3, 1, false, (i / seg) * 6.283, 6.283 / seg), m, x, h * 0.225, z); w.material.side = 2; const t = add(g, new T.ConeGeometry(r * 1.18, h * 0.6, 3, 1, false, (i / seg) * 6.283, 6.283 / seg), m, x, h * 0.75, z); t.material.side = 2; } ball(g, 0.07, '#ffe14d', x, h * 1.07, z); add(g, new T.BoxGeometry(r * 0.4, h * 0.3, 0.04), glow(on, '#6d4a7a'), x, h * 0.15, z + r); }
-const fair = (cs) => (on) => { const g = new T.Group(); tent(g, -0.45, 0, 0.45, 0.95, cs[0], on); tent(g, 0.5, 0.15, 0.38, 0.75, cs[1], on); return g; };
-function wheel(on) { const g = new T.Group(); const y = 1.05; for (const s of [-1, 1]) { const l = rod(g, 0.045, 1.15, '#ffffff', s * 0.24, 0, 0); l.rotation.z = s * 0.4; } add(g, new T.TorusGeometry(0.8, 0.05, 10, 48), '#ff8ad0', 0, y, 0); add(g, new T.TorusGeometry(0.52, 0.03, 8, 40), '#ffffff', 0, y, 0); for (let i = 0; i < 8; i++) { const a = i * 0.7854; const s = add(g, new T.CylinderGeometry(0.02, 0.02, 1.6, 6), '#ffe9f5', 0, y, 0); s.rotation.z = a; ball(g, 0.15, on && i % 2 ? glow(true) : POP[i % 7], Math.cos(a) * 0.8, y + Math.sin(a) * 0.8, 0.06, 1, 0.9, 0.9); } ball(g, 0.13, on ? glow(true) : '#ffe14d', 0, y, 0.08); tent(g, -0.95, 0.35, 0.34, 0.66, '#3fb8ff', on); tent(g, 0.95, 0.35, 0.34, 0.66, '#ff5f7e', on); return g; }
-
 // ---- 各地動物 ----
 function critter({ c, belly = '#ffffff', ear = 'round', earC = c, neck = 0, long = false, spots, extra }) {
   return () => {
@@ -209,16 +182,6 @@ const SETS = {
     mount: alps, pine: [[islePine, (g, x, z, h) => isleBig(g, x, z, h, '#3aa65a', '#2f9450')], 9, 0.55, 0.85], snowpine: [[isleSnow], 8, 0.55, 0.85], wood: [[isleTree(['#4fb94c', '#66c955', '#7dd35c']), isleTree(['#4fb94c', '#66c955']), islePine], 9, 0.5, 0.78], autumn: [[isleTree(['#ffb14d', '#ff8d4c', '#8fcf52'])], 9, 0.5, 0.78],
     jungle: [[islePalm, isleTree(['#2fb560', '#48c768'])], 9, 0.55, 0.85], savanna: [[isleTree(['#c5cf47', '#a9c84a'])], 3, 0.6, 0.8], bush: [[isleTree(['#66c955', '#8bdc6c'])], 3, 0.5, 0.65], rock: pebbles(['#c2c4cf', '#d8d9e2'], false), dune: mounds('#ffdb7a', '#f7c95e'),
     village: hamlet(['#ff6b4a', '#ff8f3f', '#e8553f']), north: hamlet(['#5fa3e8', '#ffffff', '#7bb8f0']), desert: hamlet(['#f0a24a', '#4fc2b5'], '#ffe6b0'), castle: palace('#fff4ea', ['#ff6b4a', '#3f9df0', '#ff6b4a', '#3f9df0', '#ffb02e']),
-  },
-  candy: {
-    mount: sweets, pine: [[cane('#ff4f6d'), cane('#3ec98a')], 5, 0.75, 1], snowpine: [[floss(['#ffffff', '#d5f1ff']), cane('#58bff5')], 5, 0.7, 0.95], wood: [[lolly, lolly, floss(['#ffb8d9', '#bfe6ff'])], 6, 0.72, 0.98], autumn: [[lolly, floss(['#ffc48a', '#ffd9a0'])], 6, 0.72, 0.98],
-    jungle: [[floss(['#ff9fce', '#a8f0c8', '#c9b3ff']), lolly], 7, 0.72, 0.98], savanna: [[lolly], 3, 0.7, 0.9], bush: [[macaron], 3, 0.6, 0.75], rock: pebbles(['#ff8fb1', '#8fdcff', '#ffe27a', '#b7f0a5'], false), dune: mounds('#ffe7b8', '#f7cf9a'),
-    village: village(['#d99a5f', '#e5aa70'], ['#fff5f8', '#ffb3cf', '#a9e8ff', '#c9f5d8'], '#ff6f9f'), north: village(['#fff0dc'], ['#bfe6ff', '#ffffff'], '#58bff5'), desert: village(['#c98a5a'], ['#ffe08a', '#fff5f8'], '#7a4a35'), castle: cake,
-  },
-  party: {
-    mount: hats, pine: [[balloon(3, ['#4fd18b', '#3fb8ff', '#7fe0b0'])], 4, 0.85, 1.1], snowpine: [[balloon(3, ['#ffffff', '#9fe0ff', '#c9b8ff'])], 4, 0.85, 1.1], wood: [[balloon(3), balloon(1), pinwheel], 5, 0.8, 1.1], autumn: [[balloon(3, ['#ffb02e', '#ff7f6e', '#ffe14d'])], 5, 0.8, 1.1],
-    jungle: [[balloon(3, ['#4fd18b', '#ffe14d', '#ff8ad0']), pinwheel], 5, 0.8, 1.1], savanna: [[pinwheel], 3, 0.75, 0.95], bush: [[gift], 3, 0.6, 0.85], rock: pebbles(POP, false), dune: mounds('#ffe59a', '#ffd06e'),
-    village: fair(['#ff5f7e', '#ffb02e']), north: fair(['#3fb8ff', '#a07bff']), desert: fair(['#ffb02e', '#4fd18b']), castle: wheel,
   },
 };
 
