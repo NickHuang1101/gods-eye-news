@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上帝之眼：世界新聞地圖</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 16Q16 2 30 16Q16 30 2 16Z' fill='%23e8b04a'/><circle cx='16' cy='16' r='5' fill='%2310202c'/></svg>">
+<link rel="stylesheet" href="/vendor/maplibre-gl.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="map" aria-label="世界地圖"></div>
+
+<header class="bar">
+  <h1>上帝之眼</h1>
+  <form id="search" role="search">
+    <input id="q" type="search" placeholder="搜尋地點，例如：澀谷、布魯克林" aria-label="搜尋地點" autocomplete="off">
+    <ul id="results" hidden></ul>
+  </form>
+</header>
+
+<p class="mode" id="mode" role="status"></p>
+<p class="toast" id="toast" role="alert" hidden></p>
+
+<aside id="panel" hidden aria-label="當地新聞">
+  <div class="head">
+    <nav id="crumbs" aria-label="地點層級"></nav>
+    <button id="close" type="button" aria-label="關閉">✕</button>
+    <h2 id="title"></h2>
+    <p id="when"></p>
+  </div>
+  <div id="list" aria-live="polite"></div>
+</aside>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

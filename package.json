@@ -1,0 +1,26 @@
+{
+  "name": "gods-eye",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "2.5D 世界新聞地圖：點哪裡，看哪裡今天的新聞（繁體中文）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "build:data": "node scripts/build-data.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.12.2",
+    "maplibre-gl": "^6.23.1",
+    "opencc-js": "^1.4.2",
+    "tz-lookup": "^6.1.25"
+  },
+  "devDependencies": {
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2",
+    "world-countries": "^5.1.0"
+  }
+}

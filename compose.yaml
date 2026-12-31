@@ -1,0 +1,6 @@
+services:
+  news-map:
+    build: .
+    ports:
+      - "127.0.0.1:5178:5178"
+    restart: unless-stopped
