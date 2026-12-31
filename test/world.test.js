@@ -57,3 +57,10 @@ test('球隊名不當成地點；城市可從摘要補上', () => {
 test('Bing 查詢不重複同一個地名', () => {
   assert.equal(bingQuery([{ native: '日本' }, { native: '大阪府' }, { native: '大阪市' }]), '大阪');
 });
+test('譯名差一個字也認得；標題優先於摘要；大範圍不硬套城市', () => {
+  assert.equal(townIn('TR', '土耳其艾爾祖魯姆觀光巴士墜崖')?.name, townIn('TR', '埃爾祖魯姆')?.name);
+  const [bus] = group([{ ...item('土耳其艾爾祖魯姆觀光巴士墜崖 23死'), summary: '巴士從迪亞巴克爾出發' }], now);
+  assert.equal(bus.name, townIn('TR', '埃爾祖魯姆').name);
+  const [storm] = group([{ ...item('炸彈氣旋狂襲美國東岸 釀6人死亡'), summary: '洛杉磯也有大雨' }], now);
+  assert.equal(storm.name, '東岸');
+});
