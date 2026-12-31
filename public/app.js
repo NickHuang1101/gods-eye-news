@@ -2,6 +2,9 @@ import * as maplibregl from '/vendor/maplibre-gl.mjs';
 import { addGame } from '/game.js';
 import { addRelief, legend } from '/relief.js';
 import { resume, watchVersion } from '/update.js';
+import { addLife } from '/life.js';
+import { addSun, altitude, drawSun, showSun } from '/sun.js';
+import { addWorld, eventCard } from '/world.js';
 import { THEMES, applyTheme } from '/themes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,21 +47,28 @@ map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bott
 const marker = new maplibregl.Marker({ color: '#e23b2e' });
 let picked = '';
 
-// 風格與日夜。「當地時間」會看目前選的地點現在是白天還是晚上，沒選地點時看這台電腦的時間。
+// 風格與日夜
 const saved = (k, ok, or) => { const v = localStorage.getItem(k); return ok(v) ? v : or; };
-let theme = saved('theme', (v) => Object.hasOwn(THEMES, v ?? ''), 'quest');
+let theme = saved('theme', (v) => Object.hasOwn(THEMES, v ?? ''), 'realm');
 let light = saved('light', (v) => ['day', 'night', 'auto'].includes(v), 'auto');
-let placeTz;
 let ready = false;
 
 function refresh() {
-  const hour = +new Intl.DateTimeFormat('en-GB', { timeZone: placeTz, hour: '2-digit', hourCycle: 'h23' }).format(Date.now());
-  const mode = light === 'auto' ? (hour >= 6 && hour < 18 ? 'day' : 'night') : light;
-  const look = THEMES[theme][mode];
-  if (ready) applyTheme(map, { ...look, night: mode === 'night' });
-  $('legend').innerHTML = legend({ ...look, night: mode === 'night' });
+  // 「即時晝夜」：看世界時疊上真正的日夜分界；拉近後依畫面中央現在天亮還是天黑
+  const c = map.getCenter().wrap();
+  const live = light === 'auto' && Boolean(THEMES[theme].day.dusk) && map.getZoom() < 4.6;
+  const mode = light !== 'auto' ? light : live || altitude(c.lng, c.lat) > -2 ? 'day' : 'night';
+  const key = [theme, mode, live].join();
+  if (key === shown) return;
+  if (ready) shown = key;
+  const look = { ...THEMES[theme][mode], night: mode === 'night', dusk: live };
+  if (ready) { applyTheme(map, look); showSun(map, look); life.night(look.night); world?.mini(); }
+  $('legend').innerHTML = legend(look);
   for (const b of document.querySelectorAll('#look button')) b.setAttribute('aria-pressed', String([theme, light].includes(b.value)));
 }
+let shown = '';
+const life = addLife(map);
+let world;
 const choice = (value, textContent) => Object.assign(document.createElement('button'), {
   type: 'button', value, textContent,
   onclick: () => {
@@ -69,9 +79,19 @@ const choice = (value, textContent) => Object.assign(document.createElement('but
   },
 });
 $('styles').append(...Object.entries(THEMES).map(([k, t]) => choice(k, t.name)));
-$('lights').append(choice('day', '白天'), choice('night', '夜晚'), choice('auto', '當地時間'));
+$('lights').append(choice('day', '白天'), choice('night', '夜晚'), choice('auto', '即時晝夜'));
 refresh();
-setInterval(() => light === 'auto' && refresh(), 5 * 60e3);
+$('theme').onclick = () => { const open = $('look').hidden; $('look').hidden = !open; $('theme').setAttribute('aria-expanded', String(open)); };
+let moving = localStorage.getItem('motion') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'on');
+function setMotion(v) {
+  moving = v; localStorage.setItem('motion', v); life.set(v === 'on');
+  document.body.classList.toggle('still', v !== 'on');
+  $('motion').setAttribute('aria-pressed', String(v === 'on')); $('motion').lastChild.textContent = `動態：${v === 'on' ? '開' : '關'}`;
+}
+$('motion').onclick = () => setMotion(moving === 'on' ? 'off' : 'on');
+setMotion(moving);
+setInterval(() => { if (light === 'auto') refresh(); if (ready) drawSun(map); }, 2 * 60e3);
+map.on('moveend', () => light === 'auto' && refresh());
 
 map.on('load', () => {
   // 立體圖層要蓋住道路和路名，只讓地名浮在最上面
@@ -112,10 +132,16 @@ map.on('load', () => {
   }
   for (const l of map.getStyle().layers) if (/glacier|ice_shelf/.test(l.id)) map.setLayerZoomRange(l.id, 0, 24);
   for (const l of map.getStyle().layers) if (l['source-layer'] === 'water_name') map.moveLayer(l.id, labels);
-  addGame(map, 'borders');
+  // 河流和道路要畫在手繪地表上面
+  const road = map.getStyle().layers.find((l) => l['source-layer'] === 'transportation')?.id ?? 'borders';
+  const rivers = map.getStyle().layers.filter((l) => l['source-layer'] === 'waterway' && l.type === 'line').map((l) => l.id);
+  for (const id of rivers) map.moveLayer(id, road);
+  addGame(map, 'borders', map.getStyle().layers.find((l) => l['source-layer'] === 'water_name')?.id ?? labels, rivers[0] ?? road);
+  addSun(map, 'borders');
   addRelief(maplibregl, map, labels);
   ready = true;
   refresh();
+  world = addWorld({ map, Marker: maplibregl.Marker, life, openEvent: (e) => (e.level === 'city' && e.type !== 'quake' ? open({ lat: e.lat, lon: e.lon, level: 'city' }, null, e) : open({ cc: e.cc }, { lng: e.lon, lat: e.lat }, e)) });
   document.body.dataset.ready = '1';
   if (resume?.place) open(...resume.place);
 });
@@ -181,8 +207,11 @@ const el = (tag, props = {}, ...kids) => {
 
 let current;
 let opened = null;
-async function open(params, at = null) {
-  opened = [params, at && { lng: at.lng, lat: at.lat }];
+let pinned = null;
+const fill = (...nodes) => $('list').replaceChildren(...(pinned ? [eventCard(pinned)] : []), ...nodes);
+async function open(params, at = null, event = null) {
+  opened = [params, at && { lng: at.lng, lat: at.lat }, event];
+  pinned = event;
   current?.abort();
   const ctl = current = new AbortController();
   $('panel').hidden = false;
@@ -190,26 +219,39 @@ async function open(params, at = null) {
   $('crumbs').replaceChildren();
   $('title').textContent = '定位中…';
   $('when').textContent = '';
-  $('list').replaceChildren(...Array.from({ length: 6 }, () => el('div', { className: 'wait' })));
+  fill(...Array.from({ length: 6 }, () => el('div', { className: 'wait' })));
   const spot = at ?? (params.lat !== undefined ? { lng: params.lon, lat: params.lat } : null);
   if (spot) marker.setLngLat(spot).addTo(map); else marker.remove();
   try {
     const { place } = await api('place', params, ctl.signal);
     if (!place) {
       $('title').textContent = '這裡沒有地名';
-      $('list').replaceChildren(el('p', { className: 'msg', textContent: '可能是海上或無人區，請點陸地上的地點。' }));
+      fill(el('p', { className: 'msg', textContent: '可能是海上或無人區，請點陸地上的地點。' }));
       return;
     }
     renderPlace(place, params);
     const news = await api('news', params, ctl.signal);
     renderNews(news, place);
+    retranslate(news, place, params, ctl);
   } catch (e) {
     if (ctl.signal.aborted) return;
     if ($('title').textContent === '定位中…') $('title').textContent = '無法讀取';
-    $('list').replaceChildren(
+    fill(
       el('p', { className: 'msg', textContent: `讀取失敗：${e.message}` }),
       el('button', { type: 'button', textContent: '再試一次', style: 'background:var(--line);border:0;border-radius:6px;padding:8px 16px;cursor:pointer', onclick: () => open(params, at) }),
     );
+  }
+}
+
+/** 還有沒翻好的，就在背景再要幾次，翻好直接換上 */
+async function retranslate(news, place, params, ctl) {
+  for (const pause of [6, 12, 30, 65]) {
+    if (!news.untranslated) return;
+    await new Promise((r) => { setTimeout(r, pause * 1000); });
+    if (ctl.signal.aborted || current !== ctl) return;
+    const next = await api('news', params, ctl.signal).catch(() => null);
+    if (!next || next.untranslated >= news.untranslated) continue;
+    news = next; const at = $('list').scrollTop; renderNews(news, place); $('list').scrollTop = at;
   }
 }
 
@@ -217,8 +259,6 @@ function renderPlace(place, params) {
   const now = place.chain.at(-1);
   $('title').textContent = now.zh;
   $('when').textContent = `${now.native !== now.zh ? `${now.native}　` : ''}當地時間 ${new Intl.DateTimeFormat('zh-TW', { timeZone: place.tz, dateStyle: 'long', timeStyle: 'short' }).format(Date.now())}`;
-  placeTz = place.tz;
-  refresh();
   highlight(place.cc);
   if (params.cc) return;
   $('crumbs').replaceChildren(...place.full.flatMap((c, i) => {
@@ -230,32 +270,54 @@ function renderPlace(place, params) {
 
 function renderNews(news, place) {
   const time = new Intl.DateTimeFormat('zh-TW', { timeZone: place.tz, hour: '2-digit', minute: '2-digit', hour12: false });
-  const card = (a) => {
+  const card = (a, kind) => {
     const link = (href, textContent) => el('a', { href, textContent, target: '_blank', rel: 'noopener noreferrer' });
     const same = a.titleZh === a.title;
     const full = a.direct && !same ? `https://translate.google.com/translate?sl=auto&tl=zh-TW&u=${encodeURIComponent(a.url)}` : a.url;
-    const img = a.image && el('img', { src: a.image, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
-    img?.addEventListener('error', () => img.remove());
-    return el('article', {},
-      img,
+    const img = a.image && kind !== 'brief' && el('img', { src: a.image.replace(/&(w|h|c)=\d+/g, '') + (a.image.includes('bing.') ? `&w=${kind === 'lead' ? 800 : 240}&h=${kind === 'lead' ? 400 : 180}&c=14` : ''), alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
+    if (img) img.onerror = () => img.remove();
+    return el('article', { className: kind },
+      img || null,
       el('h4', {}, link(full, a.titleZh ?? a.title)),
       a.summary ? el('p', { textContent: a.summaryZh ?? a.summary }) : null,
-      a.titleZh && a.titleZh !== a.title ? el('p', { className: 'orig', textContent: `原標題：${a.title}` }) : null,
-      el('p', { className: 'meta' }, `${a.source || '來源不明'}　${time.format(a.time)}${a.titleZh ? '' : '　未翻譯'}`,
+      a.titleZh && a.titleZh !== a.title && kind !== 'brief' ? el('p', { className: 'orig', textContent: `原標題：${a.title}` }) : null,
+      el('p', { className: 'meta' }, el('b', { textContent: a.topic }), `　${a.source || '來源不明'}${a.also?.length ? `等 ${a.also.length + 1} 家` : ''}　${time.format(a.time)}${a.titleZh ? '' : '　翻譯中'}`,
         a.direct && !same ? link(full, '全文中譯') : null, link(a.url, '原文')),
     );
   };
-  const today = news.articles.filter((a) => a.today);
-  const before = news.articles.filter((a) => !a.today);
+  const counts = new Map();
+  for (const a of news.articles) counts.set(a.topic, (counts.get(a.topic) ?? 0) + 1);
+  const topics = [...counts].sort((a, b) => (a[0] === '其他') - (b[0] === '其他') || b[1] - a[1]);
+  if (!counts.has(topic)) topic = '';
   const out = [];
-  if (news.untranslated) out.push(el('p', { className: 'warn', textContent: `翻譯服務暫時沒有回應，有 ${news.untranslated} 則先顯示原文。` }));
+  if (news.articles.length) {
+    out.push(el('div', { id: 'stats', role: 'group', ariaLabel: '新聞類別' }, ...[['', news.articles.length], ...topics].map(([k, n]) => {
+      const b = el('button', { type: 'button', textContent: `${k || '全部'} ${n}`, onclick: () => { topic = k; renderNews(news, place); } });
+      b.setAttribute('aria-pressed', String(k === topic));
+      return b;
+    })));
+  }
+  if (news.untranslated) out.push(el('p', { className: 'warn', textContent: `還有 ${news.untranslated} 則正在翻譯，好了會自動換成中文。` }));
   if (news.failed.length) out.push(el('p', { className: 'warn', textContent: `${news.failed.join('、')}暫時連不上，結果可能不完整。` }));
-  if (today.length) out.push(el('h3', { textContent: `今天，${today.length} 則` }), ...today.map(card));
-  else out.push(el('p', { className: 'msg', textContent: `${place.chain.at(-1).zh}今天還沒有找到新聞。${place.chain.length > 1 ? '可以點上方的地名，看範圍更大的新聞。' : ''}` }));
-  if (before.length) out.push(el('h3', { textContent: `昨天，過去 24 小時內，${before.length} 則` }), ...before.map(card));
-  $('list').replaceChildren(...out);
+  const pickTopic = news.articles.filter((a) => !topic || a.topic === topic);
+  const section = (list, title) => {
+    // 有圖或摘要的放前面，第一則有圖的當頭條；只有標題的排成精簡清單
+    const rich = list.filter((a) => a.summary || a.image); const brief = list.filter((a) => !a.summary && !a.image);
+    const lead = rich.find((a) => a.image);
+    const order = lead ? [lead, ...rich.filter((a) => a !== lead)] : rich;
+    out.push(el('h3', { textContent: `${title}，${list.length} 則` }), ...order.map((a) => card(a, a === lead ? 'lead' : 'rich')));
+    if (brief.length && rich.length) out.push(el('h3', { textContent: '更多快訊' }));
+    out.push(...brief.map((a) => card(a, 'brief')));
+  };
+  const today = pickTopic.filter((a) => a.today);
+  const before = pickTopic.filter((a) => !a.today);
+  if (today.length) section(today, '今天');
+  else if (!topic) out.push(el('p', { className: 'msg', textContent: `${place.chain.at(-1).zh}今天還沒有找到新聞。${place.chain.length > 1 ? '可以點上方的地名，看範圍更大的新聞。' : ''}` }));
+  if (before.length) section(before, '昨天，過去 24 小時內');
+  fill(...out);
   $('list').scrollTop = 0;
 }
+let topic = '';
 
 $('close').onclick = () => {
   opened = null;
@@ -263,8 +325,6 @@ $('close').onclick = () => {
   $('panel').hidden = true;
   document.body.classList.remove('panel-open');
   marker.remove();
-  placeTz = undefined;
-  refresh();
   highlight('');
 };
 

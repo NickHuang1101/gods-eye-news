@@ -20,9 +20,23 @@ docker compose up -d --build
 
 地圖縮放程度決定點到的層級：最遠是國家，接著是省州、城市，靠近街道時是行政區。點城市名稱會直接選那個城市。面板上方的地名可以切換到更大或更小的範圍。
 
-左下角可以切換四種風格（自然地圖集、方塊世界、六角戰棋、冒險王國）和白天、夜晚。選「當地時間」時，地圖會依所選地點現在是白天或晚上自動切換。配色都在 `public/themes.js`。
+### 世界快報
 
-方塊世界、六角戰棋、冒險王國是 2.5D 遊戲風格：`public/game.js` 依目前視野，把真實的高度、水域和地表顏色取樣成格子，再堆出地形、樹林、山峰和城鎮。
+地圖上的旗幟是過去一天半內的國際新聞，跳動的驚嘆號是重大新聞，點一下會飛過去並打開當地新聞。右側「世界快報」是完整清單，「自動巡視」會輪流飛到各個現場，碰一下地圖就停止。快報每 12 分鐘更新一次。
+
+重大與否由程式依標題判斷（`lib/classify.js`）：事件類型、死亡人數、地震規模和報導的媒體數。地點也是從標題比對國名和城市名，沒有提到城市時會標在國家中央，偶爾會判斷錯誤。
+
+雲、船、飛機是裝飾，不是即時位置。晝夜分界和城市燈火依實際太陽位置計算。「動態」可以關掉。
+
+### 地圖風格
+
+下方工具列的「地圖風格」可以切換：
+
+- 王國沙盤、航海古圖：連續的手繪地表（`public/ground.js`）加上立體模型。山、樹、城鎮依真實高度、氣候帶、季節擺放（`public/game.js`）。
+- 黏土世界、剪紙層疊、六角戰棋：同樣的資料，不同的造型。
+- 自然地圖集：寫實地形。
+
+光線選「即時晝夜」時，看世界會疊上真正的日夜分界，拉近後依畫面中央現在的天色切換。配色都在 `public/themes.js`。
 
 自然地圖集會畫出寫實地形：山脈隆起，並標出高山、高原、平原、盆地、沙漠和湖泊的名稱，放大後會出現更多。看全世界時高度有放大，靠近後逐漸接近真實比例。
 
@@ -43,6 +57,8 @@ docker compose up -d --build
 | 國界 | Natural Earth（world-atlas） |
 | 地表顏色 | OpenFreeMap 提供的 Natural Earth II |
 | 地形高度 | AWS 上的 Terrain Tiles（Mapzen 等） |
+| 地震 | USGS（規模 5.5 以上） |
+| 城市位置 | Natural Earth 10m（populated_places） |
 | 地貌名稱 | Natural Earth 10m（geography_regions、lakes） |
 
 全部不用金鑰，適合個人使用。要公開給很多人用時，翻譯應改成正式 API（`lib/translate.js` 的 `call`），地名應改用自架或付費服務（環境變數 `NOMINATIM_URL`）。
@@ -52,3 +68,7 @@ docker compose up -d --build
 `npm test` 跑測試，`npm run build:data` 重新產生國家資料。
 
 更新地貌名稱：從 nvkelso/natural-earth-vector 的 `geojson/` 下載 `ne_10m_geography_regions_polys`、`ne_10m_geography_regions_elevation_points`、`ne_10m_lakes`，副檔名改成 `.json` 放進同一個資料夾，再執行 `node scripts/build-landforms.js <資料夾>`。
+
+更新城市：下載同一處的 `ne_10m_populated_places.geojson`，執行 `node scripts/build-cities.js <檔案>`。
+
+山、樹、城鎮的圖片由 `scripts/sprites/render.js` 用 three.js 產生，修改後執行 `node scripts/build-sprites.js`（需要 playwright-core 和 Chrome）。

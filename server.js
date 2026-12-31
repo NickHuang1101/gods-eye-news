@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { worldEvents } from './lib/events.js';
 import { LEVELS, locate, locateCountry, search } from './lib/geo.js';
 import { newsFor } from './lib/news.js';
 
@@ -11,10 +12,10 @@ const PORT = Number(process.env.PORT ?? 5178);
 const HOST = process.env.HOST ?? '127.0.0.1';
 const dir = (p) => fileURLToPath(new URL(p, import.meta.url));
 const ROOTS = { '/vendor/': dir('./node_modules/maplibre-gl/dist/'), '/': dir('./public/') };
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.geojson': 'application/json', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.geojson': 'application/json', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 
 // 版本由程式內容算出；內容一變，已開啟的網頁就會知道要重新整理
-const VERSION = ['./server.js', './package-lock.json', ...['./lib/', './public/', './data/'].flatMap((d) => readdirSync(dir(d)).sort().map((f) => d + f))]
+const VERSION = ['./server.js', './package-lock.json', ...['./lib/', './public/', './public/sprites/', './data/'].flatMap((d) => readdirSync(dir(d), { withFileTypes: true }).filter((f) => f.isFile()).map((f) => d + f.name).sort())]
   .reduce((h, f) => h.update(f).update(readFileSync(dir(f))), createHash('sha256')).digest('hex').slice(0, 12);
 
 class BadRequest extends Error {}
@@ -39,6 +40,7 @@ const api = {
     if (!place) throw new BadRequest('這裡找不到地名');
     return newsFor(place);
   },
+  '/api/events': () => worldEvents(),
   '/api/search': async (p) => {
     const q = (p.get('q') ?? '').trim().slice(0, 100);
     return { results: q ? await search(q) : [] };
