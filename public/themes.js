@@ -1,5 +1,36 @@
+import { showRelief } from '/relief.js';
+
 // 每種風格都有 day 與 night。lands 用在國家板塊（鄰國不同色），blocks 用在建築。
 export const THEMES = {
+  atlas: {
+    name: '自然地圖集',
+    day: {
+      sea: '#9fd0e0', ground: '#eef0d5', green: '#b4d696', road: '#ffffff', line: '#8f9d6a',
+      lands: ['#a9cc86', '#d8d58d', '#8dbd84', '#e6c98a', '#c1d79b'],
+      blocks: ['#f2e3c4', '#e9b892', '#f6eedb', '#dfa27f', '#ead6ac'],
+      hover: '#f7f3c4', picked: '#e2662f', text: '#24402f', halo: '#fbfbe9', sky: '#dcf0f5',
+      card: '#fbfbf1', edge: '#d3dabd', dim: '#55684f', accent: '#a5400f', light: 0.4,
+      relief: {
+        tint: [[0, '#a9cf8c'], [200, '#c3d998'], [600, '#e4dba0'], [1500, '#d9b57c'], [3000, '#b98a62'], [4500, '#c9b3a2'], [5800, '#ffffff']],
+        raster: { 'brightness-min': 0, 'brightness-max': 1, saturation: 0.35, contrast: 0.1, 'hue-rotate': 0 },
+        shadow: '#5b4a3a', shine: '#fffbe8',
+        names: { high: '#7a3f1d', low: '#2f6b2a', dry: '#8a5a00', lake: '#135e8c' },
+      },
+    },
+    night: {
+      sea: '#2f7f9e', ground: '#4c9088', green: '#5fab84', road: '#ffe3a1', line: '#cdeedd',
+      lands: ['#6db58f', '#94c48c', '#549f8c', '#b3bf85', '#7cbcaa'],
+      blocks: ['#ffd68a', '#f6b978', '#ffe8b5', '#e9a874', '#fbcf95'],
+      hover: '#e4f5c0', picked: '#ffb347', text: '#ffffff', halo: '#1d5468', sky: '#6db7c9',
+      card: '#1f5a6e', edge: '#3f8197', dim: '#c9e4e6', accent: '#ffd58a', light: 0.35,
+      relief: {
+        tint: [[0, '#4f9a80'], [200, '#66a887'], [600, '#8fb58a'], [1500, '#a9a583'], [3000, '#9c8f8a'], [4500, '#b5b3c2'], [5800, '#eef3ff']],
+        raster: { 'brightness-min': 0.16, 'brightness-max': 0.86, saturation: 0.4, contrast: 0.05, 'hue-rotate': 25 },
+        shadow: '#173b55', shine: '#d5f0ff',
+        names: { high: '#ffe0b8', low: '#d8ffc2', dry: '#ffe89a', lake: '#bfeaff' },
+      },
+    },
+  },
   toy: {
     name: '繽紛積木',
     day: {
@@ -15,23 +46,6 @@ export const THEMES = {
       blocks: ['#ffc37d', '#ff9fb8', '#8fd8c8', '#b9a6ff', '#ffe08a'],
       hover: '#ffffff', picked: '#fff06b', text: '#ffffff', halo: '#2d3a8c', sky: '#8a7be0',
       card: '#34408f', edge: '#5d6bc0', dim: '#cfd4ff', accent: '#ffe27a', light: 0.3,
-    },
-  },
-  atlas: {
-    name: '自然地圖集',
-    day: {
-      sea: '#9fd0e0', ground: '#eef0d5', green: '#b4d696', road: '#ffffff', line: '#8f9d6a',
-      lands: ['#a9cc86', '#d8d58d', '#8dbd84', '#e6c98a', '#c1d79b'],
-      blocks: ['#f2e3c4', '#e9b892', '#f6eedb', '#dfa27f', '#ead6ac'],
-      hover: '#f7f3c4', picked: '#e2662f', text: '#24402f', halo: '#fbfbe9', sky: '#dcf0f5',
-      card: '#fbfbf1', edge: '#d3dabd', dim: '#55684f', accent: '#a5400f', light: 0.4,
-    },
-    night: {
-      sea: '#2f7f9e', ground: '#4c9088', green: '#5fab84', road: '#ffe3a1', line: '#cdeedd',
-      lands: ['#6db58f', '#94c48c', '#549f8c', '#b3bf85', '#7cbcaa'],
-      blocks: ['#ffd68a', '#f6b978', '#ffe8b5', '#e9a874', '#fbcf95'],
-      hover: '#e4f5c0', picked: '#ffb347', text: '#ffffff', halo: '#1d5468', sky: '#6db7c9',
-      card: '#1f5a6e', edge: '#3f8197', dim: '#c9e4e6', accent: '#ffd58a', light: 0.35,
     },
   },
   model: {
@@ -57,7 +71,12 @@ const pick = (value, colors) => ['match', value, ...colors.slice(0, -1).flatMap(
 const state = (name) => ['boolean', ['feature-state', name], false];
 
 export function applyTheme(map, t) {
+  showRelief(map, t.relief, t);
   for (const l of map.getStyle().layers) {
+    if (['land', 'landforms', 'peaks'].includes(l.id)) {
+      if (l.type === 'symbol') { map.setPaintProperty(l.id, 'text-halo-color', t.halo); map.setPaintProperty(l.id, 'text-halo-width', 1.4); }
+      continue;
+    }
     const src = l['source-layer'];
     const set = (prop, v) => map.setPaintProperty(l.id, prop, v);
     if (l.type === 'background') set('background-color', t.ground);
@@ -66,7 +85,7 @@ export function applyTheme(map, t) {
     else if (l.id === 'buildings') set('fill-extrusion-color', pick(['%', ['round', ['*', 1.7, ['coalesce', ['get', 'render_height'], 5]]], t.blocks.length], t.blocks));
     else if (l.type === 'fill') {
       if (src === 'water') set('fill-color', t.sea);
-      else if (src === 'park' || /wood/.test(l.id)) { set('fill-color', t.green); set('fill-opacity', 0.75); }
+      else if (src === 'park' || /wood/.test(l.id)) { set('fill-color', t.green); set('fill-opacity', t.relief ? 0.25 : 0.75); }
       else if (/glacier|ice/.test(l.id)) set('fill-color', '#ffffff');
       else set('fill-color', t.ground);
     } else if (l.type === 'line') {
