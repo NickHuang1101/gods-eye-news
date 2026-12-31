@@ -63,4 +63,6 @@ test('譯名差一個字也認得；標題優先於摘要；大範圍不硬套�
   assert.equal(bus.name, townIn('TR', '埃爾祖魯姆').name);
   const [storm] = group([{ ...item('炸彈氣旋狂襲美國東岸 釀6人死亡'), summary: '洛杉磯也有大雨' }], now);
   assert.equal(storm.name, '東岸');
+  const [mixed] = group([item('炸彈氣旋狂襲美國東岸 釀6人死亡'), item('洛杉磯暴雨', '乙報', 2)], now);
+  assert.equal(mixed.name, '東岸');
 });
