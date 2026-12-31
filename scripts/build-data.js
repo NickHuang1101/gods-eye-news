@@ -1,6 +1,6 @@
 // 產生 data/countries.json（國名、語言）與 public/countries.geojson（可點擊的國家板塊）
 import { readFileSync, writeFileSync } from 'node:fs';
-import { feature, neighbors } from 'topojson-client';
+import { feature, mesh } from 'topojson-client';
 
 const load = (p) => JSON.parse(readFileSync(new URL(`../node_modules/${p}`, import.meta.url)));
 const countries = load('world-countries/countries.json');
@@ -58,21 +58,10 @@ function splitPolygon(poly) {
   return out;
 }
 
-// 相鄰的國家分到不同色號（0 到 4）
-const shapes = topo.objects.countries.geometries;
-const near = neighbors(shapes);
-const shades = [];
-shapes.map((_, i) => i).sort((a, b) => near[b].length - near[a].length).forEach((i) => {
-  const taken = near[i].map((n) => shades[n]);
-  const free = [0, 1, 2, 3, 4].filter((s) => !taken.includes(s));
-  shades[i] = free.length ? free[i % free.length] : 0;
-});
-shapes.forEach((g, i) => { g.properties.shade = shades[i]; });
-
 const geo = feature(topo, topo.objects.countries);
 geo.features = geo.features.filter((f) => f.properties.name !== 'Antarctica').map((f) => {
   const cc = byNum[f.id] ?? (f.properties.name === 'Kosovo' ? 'XK' : '');
-  return { type: 'Feature', properties: { cc, name: out[cc]?.zh ?? '', shade: f.properties.shade },
+  return { type: 'Feature', properties: { cc, name: out[cc]?.zh ?? '' },
     geometry: { type: 'MultiPolygon', coordinates: (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap(splitPolygon) } };
 });
 const round = (x) => (typeof x === 'number' ? Math.round(x * 100) / 100 : x.map(round));
@@ -80,4 +69,7 @@ for (const f of geo.features) f.geometry.coordinates = round(f.geometry.coordina
 
 writeFileSync(new URL('../data/countries.json', import.meta.url), JSON.stringify(out));
 writeFileSync(new URL('../public/countries.geojson', import.meta.url), JSON.stringify(geo));
+// 只含國與國之間的界線，不含海岸線
+const inner = mesh(topo, topo.objects.countries, (a, b) => a !== b);
+writeFileSync(new URL('../public/borders.geojson', import.meta.url), JSON.stringify({ ...inner, coordinates: round(inner.coordinates) }));
 console.log(Object.keys(out).length, 'countries;', geo.features.length, 'shapes; no code:', geo.features.filter((f) => !f.properties.cc).length);

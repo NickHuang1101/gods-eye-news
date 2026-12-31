@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node server.js",
     "build:data": "node scripts/build-data.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build:contour": "esbuild scripts/contour-entry.js --bundle --minify --format=esm --outfile=public/contour.js"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.2",
@@ -19,6 +20,8 @@
     "tz-lookup": "^6.1.25"
   },
   "devDependencies": {
+    "d3-contour": "^4.0.3",
+    "esbuild": "^0.28.2",
     "topojson-client": "^3.1.0",
     "world-atlas": "^2.0.2",
     "world-countries": "^5.1.0"

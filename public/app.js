@@ -1,4 +1,5 @@
 import * as maplibregl from '/vendor/maplibre-gl.mjs';
+import { addGame } from '/game.js';
 import { addRelief, legend } from '/relief.js';
 import { THEMES, applyTheme } from '/themes.js';
 
@@ -6,9 +7,6 @@ const $ = (id) => document.getElementById(id);
 const LEVEL_ZH = { country: '國家', state: '省／州', city: '城市', district: '行政區' };
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const ZH_NAME = ['coalesce', ['get', 'name:zh-Hant'], ['get', 'name:zh'], ['get', 'name:latin'], ['get', 'name']];
-const SLAB_MAX = 5.5; // 國家板塊完全消失的縮放層級
-
-const tall = (h) => ['*', h, ['+', 1, ['*', 0.15, ['get', 'shade']]]]; // 鄰國高低略有不同，邊界才看得出來
 
 const FALLBACK = {
   version: 8, sources: {},
@@ -47,7 +45,7 @@ let picked = '';
 
 // 風格與日夜。「當地時間」會看目前選的地點現在是白天還是晚上，沒選地點時看這台電腦的時間。
 const saved = (k, ok, or) => { const v = localStorage.getItem(k); return ok(v) ? v : or; };
-let theme = saved('theme', (v) => Object.hasOwn(THEMES, v ?? ''), 'atlas');
+let theme = saved('theme', (v) => Object.hasOwn(THEMES, v ?? ''), 'quest');
 let light = saved('light', (v) => ['day', 'night', 'auto'].includes(v), 'auto');
 let placeTz;
 let ready = false;
@@ -56,9 +54,8 @@ function refresh() {
   const hour = +new Intl.DateTimeFormat('en-GB', { timeZone: placeTz, hour: '2-digit', hourCycle: 'h23' }).format(Date.now());
   const mode = light === 'auto' ? (hour >= 6 && hour < 18 ? 'day' : 'night') : light;
   const look = THEMES[theme][mode];
-  if (ready) applyTheme(map, look);
-  $('legend').hidden = !look.relief;
-  if (look.relief) $('legend').innerHTML = legend(look.relief);
+  if (ready) applyTheme(map, { ...look, night: mode === 'night' });
+  $('legend').innerHTML = legend({ ...look, night: mode === 'night' });
   for (const b of document.querySelectorAll('#look button')) b.setAttribute('aria-pressed', String([theme, light].includes(b.value)));
 }
 const choice = (value, textContent) => Object.assign(document.createElement('button'), {
@@ -89,16 +86,10 @@ map.on('load', () => {
   const labels = places[0]?.id;
 
   map.addSource('countries', { type: 'geojson', data: '/countries.geojson', generateId: true });
+  map.addSource('borders', { type: 'geojson', data: '/borders.geojson' });
   map.addLayer({
-    id: 'slabs', type: 'fill-extrusion', source: 'countries', maxzoom: SLAB_MAX,
-    paint: {
-      'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 1, tall(260000), 3, tall(90000), SLAB_MAX, tall(4000)],
-      'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 3.5, 1, SLAB_MAX, 0],
-    },
-  }, labels);
-  map.addLayer({
-    id: 'borders', type: 'line', source: 'countries',
-    paint: { 'line-width': 1, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0, SLAB_MAX, 0.8] },
+    id: 'borders', type: 'line', source: 'borders',
+    paint: { 'line-width': 1, 'line-opacity': 0.75 },
   }, labels);
 
   const src = Object.entries(map.getStyle().sources).find(([, s]) => s.type === 'vector')?.[0];
@@ -119,14 +110,16 @@ map.on('load', () => {
     if (l['source-layer'] === 'transportation') map.setLayerZoomRange(l.id, Math.max(7, l.minzoom ?? 0), Math.max(7.01, l.maxzoom ?? 24));
   }
   for (const l of map.getStyle().layers) if (/glacier|ice_shelf/.test(l.id)) map.setLayerZoomRange(l.id, 0, 24);
+  for (const l of map.getStyle().layers) if (l['source-layer'] === 'water_name') map.moveLayer(l.id, labels);
+  addGame(map, 'borders');
   addRelief(maplibregl, map, labels);
   ready = true;
   refresh();
   document.body.dataset.ready = '1';
 });
 
-/** 低縮放時點到的是整個國家；立體板塊風格要用板塊本身判斷，不能用它底下的地面座標。 */
-const slabAt = (pt) => (ready && map.getZoom() < 4 ? map.queryRenderedFeatures(pt, { layers: ['slabs', 'land'] })[0] : undefined);
+/** 低縮放時點到的是整個國家。 */
+const countryAt = (pt) => (ready && map.getZoom() < 4 ? map.queryRenderedFeatures(pt, { layers: ['land'] })[0] : undefined);
 
 /** 點在城市名稱附近時，直接選那個城市。 */
 function labelAt({ x, y }) {
@@ -138,7 +131,7 @@ function labelAt({ x, y }) {
 
 let hover = null;
 map.on('mousemove', (e) => {
-  const id = slabAt(e.point)?.id ?? null;
+  const id = countryAt(e.point)?.id ?? null;
   map.getCanvas().style.cursor = 'pointer';
   if (id === hover) return;
   if (hover !== null) map.setFeatureState({ source: 'countries', id: hover }, { hover: false });
@@ -155,8 +148,8 @@ map.on('click', (e) => {
   const level = levelAt(map.getZoom());
   const city = level === 'district' ? null : labelAt(e.point);
   if (city) return open({ lon: city[0], lat: city[1], level: 'city' });
-  const slab = slabAt(e.point);
-  if (slab?.properties.cc) return open({ cc: slab.properties.cc }, pt);
+  const country = countryAt(e.point);
+  if (country?.properties.cc) return open({ cc: country.properties.cc }, pt);
   return open({ lat: pt.lat, lon: pt.lng, level });
 });
 
