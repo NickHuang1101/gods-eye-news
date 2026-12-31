@@ -47,7 +47,7 @@ export function drawSun(map) {
     const lat = Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 0.5)) / W))) / RAD;
     for (let x = 0; x < W; x++) {
       const t = Math.min(1, Math.max(0, (3 - altitude(((x + 0.5) / W) * 360 - 180, lat, at)) / 16));
-      const i = (y * W + x) * 4; img.data[i] = 24 + 70 * (1 - t); img.data[i + 1] = 38 + 20 * (1 - t); img.data[i + 2] = 104; img.data[i + 3] = 150 * t * t * (3 - 2 * t);
+      const i = (y * W + x) * 4; img.data[i] = 52 + 60 * (1 - t); img.data[i + 1] = 50 + 20 * (1 - t); img.data[i + 2] = 160; img.data[i + 3] = 118 * t * t * (3 - 2 * t);
     }
   }
   g.putImageData(img, 0, 0);

@@ -40,7 +40,7 @@ function toast(msg) {
 
 const style = await loadStyle();
 const map = new maplibregl.Map({
-  container: 'map', style, center: [112, 22], zoom: 2.4, pitch: 48, ...resume?.view, maxPitch: 70, minZoom: 1.2,
+  container: 'map', style, center: [100, 24], zoom: 2.2, pitch: 40, ...resume?.view, maxPitch: 70, minZoom: 1.2,
   attributionControl: { compact: true, customAttribution: '地名 © OpenStreetMap 貢獻者' },
 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
@@ -49,7 +49,7 @@ let picked = '';
 
 // 風格與日夜
 const saved = (k, ok, or) => { const v = localStorage.getItem(k); return ok(v) ? v : or; };
-let theme = saved('theme', (v) => Object.hasOwn(THEMES, v ?? ''), 'realm');
+let theme = saved('theme', (v) => Object.hasOwn(THEMES, v ?? ''), 'travel');
 let light = saved('light', (v) => ['day', 'night', 'auto'].includes(v), 'auto');
 let ready = false;
 
@@ -62,7 +62,7 @@ function refresh() {
   if (key === shown) return;
   if (ready) shown = key;
   const look = { ...THEMES[theme][mode], night: mode === 'night', dusk: live };
-  if (ready) { applyTheme(map, look); showSun(map, look); life.night(look.night); world?.mini(); }
+  if (ready) { applyTheme(map, look); showSun(map, look); life.look(look); world?.mini(); }
   $('legend').innerHTML = legend(look);
   for (const b of document.querySelectorAll('#look button')) b.setAttribute('aria-pressed', String([theme, light].includes(b.value)));
 }
@@ -136,7 +136,7 @@ map.on('load', () => {
   const road = map.getStyle().layers.find((l) => l['source-layer'] === 'transportation')?.id ?? 'borders';
   const rivers = map.getStyle().layers.filter((l) => l['source-layer'] === 'waterway' && l.type === 'line').map((l) => l.id);
   for (const id of rivers) map.moveLayer(id, road);
-  addGame(map, 'borders', map.getStyle().layers.find((l) => l['source-layer'] === 'water_name')?.id ?? labels, rivers[0] ?? road);
+  addGame(map, map.getStyle().layers.find((l) => l['source-layer'] === 'water_name')?.id ?? labels, rivers[0] ?? road);
   addSun(map, 'borders');
   addRelief(maplibregl, map, labels);
   ready = true;

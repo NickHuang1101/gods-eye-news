@@ -3,7 +3,6 @@ const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}
 const KINDS = { range: '山脈', plateau: '高原', plain: '平原', basin: '盆地', desert: '沙漠', lake: '湖泊' };
 const RELIEF = ['relief-tint', 'relief-land', 'relief-shade'];
 let on = false;
-let source = 'dem';
 
 /** 原始高度資料包含海底；把海平面以下壓成 0，海面才是平的。 */
 async function landOnly({ url }, { signal }) {
@@ -27,7 +26,7 @@ function setHeight(map, force) {
   const want = boost(map.getZoom());
   if (!force && Math.abs(want / applied - 1) < 0.12) return;
   applied = want;
-  map.setTerrain({ source, exaggeration: want });
+  map.setTerrain({ source: 'dem', exaggeration: want });
 }
 
 function triangle(color) {
@@ -43,9 +42,6 @@ export function addRelief(maplibregl, map, labels) {
   const dem = { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 12, tiles: [DEM.replace('https://', 'dem://')], attribution: '地形 Mapzen、USGS、NOAA 等' };
   map.addSource('dem', dem);
   map.addSource('dem-shade', dem);
-  // 黏土風格刻意用較粗的高度資料，山形才會圓潤
-  map.addSource('dem-soft', { ...dem, tileSize: 1024, maxzoom: 9 });
-  map.addLayer({ id: 'clay-shade', type: 'hillshade', source: 'dem-soft', maxzoom: 11.5, layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.38 } }, 'borders');
   map.addSource('landforms', { type: 'geojson', data: '/landforms.geojson' });
   const first = map.getStyle().layers.find((l) => l.type !== 'background')?.id;
   const hidden = { visibility: 'none' };
@@ -80,19 +76,15 @@ export function addRelief(maplibregl, map, labels) {
 
 /** relief 是寫實地形的配色；沒有的話就關掉。 */
 export function showRelief(map, relief) {
-  const was = on && source;
+  const was = on;
   on = Boolean(relief);
-  const clay = Boolean(relief?.clay);
-  source = clay ? 'dem-soft' : 'dem';
-  for (const id of RELIEF) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on && !clay ? 'visible' : 'none');
-  map.setLayoutProperty('clay-shade', 'visibility', clay ? 'visible' : 'none');
+  for (const id of RELIEF) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   if (!on) { if (was) map.setTerrain(null); return; }
-  setHeight(map, was !== source);
-  const shade = clay ? 'clay-shade' : 'relief-shade';
+  setHeight(map, !was);
+  const shade = 'relief-shade';
   map.setPaintProperty(shade, 'hillshade-shadow-color', relief.shadow);
   map.setPaintProperty(shade, 'hillshade-highlight-color', relief.shine);
   map.setPaintProperty(shade, 'hillshade-accent-color', relief.shadow);
-  if (clay) return;
   map.setPaintProperty('relief-tint', 'color-relief-color', ['interpolate', ['linear'], ['elevation'], ...relief.tint.flat()]);
   if (map.getLayer('relief-land')) for (const [k, v] of Object.entries(relief.raster)) map.setPaintProperty('relief-land', `raster-${k}`, v);
 }

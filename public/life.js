@@ -1,4 +1,6 @@
 // 讓世界活起來：雲、船、飛機，以及重大事件的現場效果。畫在地圖上方的透明畫布，不擋點擊。
+import { sheet } from '/game.js';
+
 const ROUTES = [ // 主要航線的轉折點（經度, 緯度）
   [[121.9, 31], [122.5, 26], [118, 21], [110, 9], [104.5, 1.3], [97, 6], [80, 5.3], [60, 12], [50, 12.5], [43.3, 12.5], [38, 20], [32.6, 29.5]],
   [[32.3, 31.6], [20, 35], [10, 37.6], [-5.6, 35.9], [-10, 38], [-9.6, 44], [-5, 48.8], [2, 51.2], [4, 52]],
@@ -11,22 +13,24 @@ const HUBS = { tpe: [121.2, 25.1], nrt: [140.4, 35.8], sin: [104, 1.4], dxb: [55
 const FLIGHTS = 'tpe-nrt tpe-sin nrt-sfo lhr-jfk dxb-lhr sin-syd pek-fra jfk-gru del-dxb lax-jfk jnb-dxb fra-cai mex-lax gru-lhr nrt-sin syd-lax tpe-lax'.split(' ').map((s) => s.split('-').map((k) => HUBS[k]));
 
 const rand = (n) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
-const puff = Object.assign(document.createElement('canvas'), { width: 300, height: 150 });
-const drawPuff = (tone) => {
-  const g = puff.getContext('2d'); g.clearRect(0, 0, 300, 150);
-  for (let i = 0; i < 26; i++) {
-    const a = rand(i) * 6.28; const d = Math.sqrt(rand(i + 40)); const x = 150 + Math.cos(a) * d * 95; const y = 78 + Math.sin(a) * d * 32; const r = 20 + rand(i + 80) * 28;
-    const f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(${tone},.3)`); f.addColorStop(1, `rgba(${tone},0)`);
-    g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-};
+/** 蓬鬆的卡通雲：先畫一層淡藍陰影，再疊白色圓球 */
+const puff = Object.assign(document.createElement('canvas'), { width: 360, height: 200 });
+function drawPuff(white, shade) {
+  const g = puff.getContext('2d'); g.clearRect(0, 0, 360, 200);
+  const balls = [[70, 130, 42], [120, 98, 54], [185, 78, 64], [248, 104, 52], [296, 134, 38], [150, 136, 46], [215, 138, 48]];
+  for (const [dy, c] of [[9, shade], [0, white]]) { g.fillStyle = c; for (const [x, y, r] of balls) { g.beginPath(); g.arc(x, y + dy, r, 0, 6.3); g.fill(); } }
+  g.fillStyle = shade; g.globalAlpha = 0.45; for (const [x, y, r] of [[150, 118, 18], [232, 122, 16], [98, 136, 13]]) { g.beginPath(); g.ellipse(x, y, r * 1.5, r * 0.6, 0, 0, 6.3); g.fill(); } g.globalAlpha = 1;
+}
+// 海上與天空的小東西：[圖案, 經度, 緯度, 漂動範圍]
+const SEA = [['duck', 153, 24, 3], ['serpent', -38, 12, 4], ['whale', -45, 47, 4], ['whale', 88, -28, 4], ['turtle', -125, -8, 4], ['turtle', 170, 3, 3], ['duck', -30, -18, 3], ['serpent', 170, -45, 4], ['berg', -50, -61, 1], ['berg', 60, -62, 1], ['berg', 150, -60, 1], ['berg', -10, 74, 1], ['whale', -150, 38, 4]];
+const SKY = [['balloon', -48, 28, 9], ['balloon', 65, 8, 9], ['balloon', 10, -32, 9], ['balloon', 160, 44, 9], ['balloon', -95, -20, 9]];
 
 export function addLife(map) {
   const canvas = Object.assign(document.createElement('canvas'), { id: 'life' });
   map.getCanvas().after(canvas);
   const g = canvas.getContext('2d');
-  let on = true; let events = []; let raf = 0; let last = 0; let tone = '';
-  const clouds = Array.from({ length: 34 }, (_, i) => ({ lon: rand(i) * 360 - 180, lat: (rand(i + 50) - 0.45) * 125, v: 0.12 + rand(i + 9) * 0.16, s: 0.7 + rand(i + 20) * 0.9, a: 0.35 + rand(i + 31) * 0.4 }));
+  let on = true; let events = []; let raf = 0; let last = 0; let tone = ''; let art = null; let set = '';
+  const clouds = Array.from({ length: 13 }, (_, i) => ({ lon: rand(i) * 360 - 180, lat: (rand(i + 50) - 0.42) * 120, v: 0.35 + rand(i + 9) * 0.3, s: 0.45 + rand(i + 20) * 0.45 }));
   const ships = ROUTES.flatMap((r, i) => [0, 0.5].map((o) => ({ r, o: (rand(i) + o) % 1, back: (i + o * 2) % 2 })));
 
   const near = (lon) => { const c = map.getCenter().lng; return c + ((((lon - c + 180) % 360) + 360) % 360) - 180; };
@@ -35,16 +39,11 @@ export function addLife(map) {
   const inside = (p, m = 80) => p.x > -m && p.y > -m && p.x < canvas.clientWidth + m && p.y < canvas.clientHeight + m;
   const along = (r, t) => { const x = t * (r.length - 1); const i = Math.min(r.length - 2, Math.floor(x)); const f = x - i; return [r[i][0] + (r[i + 1][0] - r[i][0]) * f, r[i][1] + (r[i + 1][1] - r[i][1]) * f]; };
 
-  function ship(p, dir, now, k) {
-    const bob = Math.sin(now / 500 + p.x) * 0.8;
-    g.save(); g.translate(p.x, p.y + bob); g.scale(dir * k, k);
-    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-9, 3.5); g.lineTo(-20 - Math.sin(now / 300) * 2, 5.5); g.moveTo(-8, 5); g.lineTo(-15, 8); g.stroke();
-    g.fillStyle = '#7b4a2a'; g.beginPath(); g.moveTo(-9, 0); g.lineTo(10, 0); g.lineTo(6.5, 5); g.lineTo(-7, 5); g.closePath(); g.fill();
-    g.fillStyle = '#fff6df'; g.strokeStyle = '#7b4a2a'; g.lineWidth = 0.8;
-    g.beginPath(); g.moveTo(0.5, -13); g.quadraticCurveTo(10, -7, 8, -1.5); g.lineTo(0.5, -1.5); g.closePath(); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(-1, -10); g.quadraticCurveTo(-8, -5, -7.5, -1.5); g.lineTo(-1, -1.5); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = '#d8452e'; g.fillRect(-0.5, -16, 5, 3); g.restore();
+  function toy(name, x, y, k, flip = 1, tilt = 0) {
+    const r = art?.index[`toy-${name}`]; if (!r) return;
+    const w = (r[2] / 2) * k; const h = (r[3] / 2) * k; g.save(); g.translate(x, y); g.scale(flip, 1); g.rotate(tilt); g.drawImage(art.image, ...r, -w / 2, -h * 0.8, w, h); g.restore();
   }
+  const ripple = (x, y, now, k) => { const q = (((now / 2600) % 1) + 1) % 1; g.strokeStyle = `rgba(255,255,255,${0.8 * (1 - q)})`; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y + 2, (12 + q * 14) * k, (4 + q * 5) * k, 0, 0, 6.3); g.stroke(); };
   function plane(p, angle, k) {
     g.save(); g.fillStyle = 'rgba(20,40,60,.2)'; g.translate(p.x + 6, p.y + 24 * k); g.rotate(angle); g.scale(k, k * 0.8); body(); g.restore();
     g.save(); g.translate(p.x, p.y); g.rotate(angle); g.scale(k, k);
@@ -85,31 +84,39 @@ export function addLife(map) {
     const z = map.getZoom(); const s = now / 1000;
     events.forEach((e, i) => { const p = at(e.lon, e.lat); if (inside(p)) scene(e, p, now, i); });
     if (z < 7) {
-      const k = 0.75 + z * 0.09;
-      ships.forEach(({ r, o, back }) => { let t = (o + s * 0.0016) % 1; if (back) t = 1 - t; const a = along(r, t); const p = at(...a); if (!inside(p)) return; const q = at(...along(r, Math.min(1, t + 0.004))); ship(p, (q.x >= p.x) === !back ? 1 : -1, now, k); });
-      FLIGHTS.forEach(([a, b], i) => {
-        const t = (rand(i) + s * 0.007) % 2; const f = t < 1 ? t : 2 - t; const from = near(a[0]); let to = b[0]; while (to - from > 180) to -= 360; while (to - from < -180) to += 360;
-        const lift = Math.min(18, Math.abs(to - from) * 0.16); const pos = (x) => put(from + (to - from) * x, a[1] + (b[1] - a[1]) * x + Math.sin(x * Math.PI) * lift);
-        const p = pos(f); if (!inside(p)) return; const q = pos(f + (t < 1 ? 0.01 : -0.01));
-        plane(p, Math.atan2(q.y - p.y, q.x - p.x), k * 0.85);
+      const k = 0.62 + z * 0.09;
+      g.lineCap = 'round'; g.lineWidth = 3.2 * k; g.strokeStyle = 'rgba(255,255,255,.95)'; g.setLineDash([9 * k, 10 * k]); g.lineDashOffset = -s * 7;
+      const planes = FLIGHTS.map(([a, b], i) => {
+        const from = near(a[0]); let to = b[0]; while (to - from > 180) to -= 360; while (to - from < -180) to += 360;
+        const lift = Math.min(16, Math.abs(to - from) * 0.16); const pos = (x) => put(from + (to - from) * x, a[1] + (b[1] - a[1]) * x + Math.sin(x * Math.PI) * lift);
+        if (i < 9) { g.beginPath(); for (let j = 0; j <= 26; j++) { const p = pos(j / 26); if (j) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); } g.stroke(); } // 旅行路線
+        return pos;
       });
+      g.setLineDash([]);
+      for (const [name, lon, lat, d] of SEA) { const p = at(lon + Math.sin(s / 14 + lat) * d, lat + Math.cos(s / 19 + lon) * d * 0.3); if (inside(p)) { ripple(p.x, p.y, now + lon * 90, k); toy(name, p.x, p.y + Math.sin(s * 1.7 + lon) * 2.5, k * 0.95, Math.cos(s / 14 + lat) > 0 ? 1 : -1, name === 'berg' ? 0 : Math.sin(s * 1.3 + lat) * 0.06); } }
+      ships.forEach(({ r, o, back }, i) => { if (i % 2 && z < 2.6) return; let t = (o + s * 0.0016) % 1; if (back) t = 1 - t; const p = at(...along(r, t)); if (!inside(p)) return; const q = at(...along(r, Math.min(1, t + 0.004))); ripple(p.x, p.y, now + i * 400, k * 0.8); toy(i % 3 ? 'boat' : 'cargo', p.x, p.y + Math.sin(now / 500 + i) * 1.5, k * 0.72, (q.x >= p.x) === !back ? 1 : -1, Math.sin(now / 700 + i) * 0.05); });
+      planes.forEach((pos, i) => { if (i % 2 && z < 2.6) return; const t = (rand(i) + s * 0.007) % 2; const f = t < 1 ? t : 2 - t; const p = pos(f); if (!inside(p)) return; const q = pos(f + (t < 1 ? 0.01 : -0.01)); plane(p, Math.atan2(q.y - p.y, q.x - p.x), k); });
+      for (const [name, lon, lat, d] of SKY) { const p = at(lon + Math.sin(s / 30 + lon) * d, lat + Math.cos(s / 24 + lat) * d * 0.4); if (!inside(p, 120)) continue; g.fillStyle = 'rgba(20,50,90,.16)'; g.beginPath(); g.ellipse(p.x + 8, p.y + 34 * k, 13 * k, 5 * k, 0, 0, 6.3); g.fill(); toy(name, p.x, p.y + Math.sin(s + lon) * 4, k * 1.15); }
     }
-    if (z < 9.5) { // 雲霧：拉近時變淡，不遮住地名
-      const fade = Math.min(1, Math.max(0, (9.5 - z) / 4)) * 0.85; const grow = 0.8 + z * 0.28; const span = z < 4 ? 360 : 360 / 2 ** (z - 4); const c = map.getCenter();
-      for (const q of clouds) {
-        const lon = q.lon + s * q.v * (span / 360); const lat = z < 4 ? q.lat : c.lat + q.lat * (span / 360);
-        const p = z < 4 ? at(lon, lat) : put(c.lng + ((((lon * (span / 360) - c.lng) % span) + span * 1.5) % span) - span / 2, lat);
-        if (!inside(p, 260)) continue;
-        const W = 210 * q.s * grow * 0.62; g.globalAlpha = q.a * fade; g.drawImage(puff, p.x - W / 2, p.y - W / 4, W, W / 2);
-      }
-      g.globalAlpha = 1;
+    const cloud = (x, y, W, a) => { g.globalAlpha = a; g.drawImage(puff, x - W / 2, y - W * 0.28, W, W * 0.556); g.globalAlpha = 1; };
+    if (z < 6) for (const q of clouds) { const p = at(q.lon + s * q.v, q.lat); if (inside(p, 160)) { const W = 84 * q.s * (0.7 + z * 0.16); g.globalAlpha = 0.1; g.fillStyle = '#123a6a'; g.beginPath(); g.ellipse(p.x + 10, p.y + W * 0.42, W * 0.36, W * 0.1, 0, 0, 6.3); g.fill(); cloud(p.x, p.y, W, 0.92 * Math.min(1, (6 - z) / 2)); } }
+    if (z < 5) { // 看世界時，畫面四周圍一圈雲
+      const fade = Math.min(1, (5 - z) / 1.4); const slide = (1 - fade) * 90; const n = Math.ceil(w / 150); const m = Math.ceil(h / 130);
+      for (let i = 0; i <= n; i++) { const wob = Math.sin(s / 5 + i * 1.7) * 7; const W = 210 + rand(i) * 110; cloud(i * (w / n) + wob, -34 + rand(i + 4) * 26 - slide, W, fade); cloud(i * (w / n) - wob, h + 34 - rand(i + 14) * 26 + slide, W, fade); }
+      for (let i = 1; i < m; i++) { const wob = Math.sin(s / 6 + i * 2.1) * 6; const W = 190 + rand(i + 30) * 90; cloud(-46 + rand(i + 5) * 26 - slide, i * (h / m) + wob, W, fade); cloud(w + 46 - rand(i + 25) * 26 + slide, i * (h / m) - wob, W, fade); }
     }
   }
-  const run = () => { cancelAnimationFrame(raf); raf = 0; if (on && !document.hidden) raf = requestAnimationFrame(frame); else g.clearRect(0, 0, canvas.width, canvas.height); };
+  const run = () => { cancelAnimationFrame(raf); raf = 0; if (on && !document.hidden) raf = requestAnimationFrame(frame); else if (!document.hidden) { last = -1e9; frame(still); cancelAnimationFrame(raf); } };
+  const still = 40000; // 動態關閉時停在同一個畫面，只跟著地圖移動
+  map.on('move', () => { if (!on) run(); });
+  addEventListener('resize', () => { if (!on) run(); });
   document.addEventListener('visibilitychange', run);
   return {
     set(next) { on = next; run(); },
     events(list) { events = list; },
-    night(dark) { const t = dark ? '190,202,240' : '255,255,255'; if (t !== tone) { tone = t; drawPuff(t); } },
+    look({ night, game }) {
+      const next = game?.set ?? 'travel'; if (next !== set) { set = next; sheet(next).then((x) => { art = x; if (!on) run(); }, () => {}); }
+      if (tone !== String(night)) { tone = String(night); drawPuff(night ? '#dfe3ff' : '#ffffff', night ? '#aab4ee' : '#cfe8fb'); if (!on) run(); }
+    },
   };
 }
