@@ -1,6 +1,6 @@
 // 產生 data/countries.json（國名、語言）與 public/countries.geojson（可點擊的國家板塊）
 import { readFileSync, writeFileSync } from 'node:fs';
-import { feature } from 'topojson-client';
+import { feature, neighbors } from 'topojson-client';
 
 const load = (p) => JSON.parse(readFileSync(new URL(`../node_modules/${p}`, import.meta.url)));
 const countries = load('world-countries/countries.json');
@@ -58,10 +58,21 @@ function splitPolygon(poly) {
   return out;
 }
 
+// 相鄰的國家分到不同色號（0 到 4）
+const shapes = topo.objects.countries.geometries;
+const near = neighbors(shapes);
+const shades = [];
+shapes.map((_, i) => i).sort((a, b) => near[b].length - near[a].length).forEach((i) => {
+  const taken = near[i].map((n) => shades[n]);
+  const free = [0, 1, 2, 3, 4].filter((s) => !taken.includes(s));
+  shades[i] = free.length ? free[i % free.length] : 0;
+});
+shapes.forEach((g, i) => { g.properties.shade = shades[i]; });
+
 const geo = feature(topo, topo.objects.countries);
 geo.features = geo.features.filter((f) => f.properties.name !== 'Antarctica').map((f) => {
   const cc = byNum[f.id] ?? (f.properties.name === 'Kosovo' ? 'XK' : '');
-  return { type: 'Feature', properties: { cc, name: out[cc]?.zh ?? '', shade: [...f.properties.name].reduce((n, c) => n + c.charCodeAt(0), 0) % 4 },
+  return { type: 'Feature', properties: { cc, name: out[cc]?.zh ?? '', shade: f.properties.shade },
     geometry: { type: 'MultiPolygon', coordinates: (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates).flatMap(splitPolygon) } };
 });
 const round = (x) => (typeof x === 'number' ? Math.round(x * 100) / 100 : x.map(round));

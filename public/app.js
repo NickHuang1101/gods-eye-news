@@ -1,8 +1,9 @@
 import * as maplibregl from '/vendor/maplibre-gl.mjs';
+import { THEMES, applyTheme } from '/themes.js';
 
 const $ = (id) => document.getElementById(id);
 const LEVEL_ZH = { country: '國家', state: '省／州', city: '城市', district: '行政區' };
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 const ZH_NAME = ['coalesce', ['get', 'name:zh-Hant'], ['get', 'name:zh'], ['get', 'name:latin'], ['get', 'name']];
 const SLAB_MAX = 5.5; // 國家板塊完全消失的縮放層級
 
@@ -10,7 +11,7 @@ const tall = (h) => ['*', h, ['+', 1, ['*', 0.15, ['get', 'shade']]]]; // 鄰國
 
 const FALLBACK = {
   version: 8, sources: {},
-  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#0b1a24' } }],
+  layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#fdf0d2' } }],
 };
 
 async function loadStyle() {
@@ -40,24 +41,46 @@ const map = new maplibregl.Map({
   attributionControl: { compact: true, customAttribution: '地名 © OpenStreetMap 貢獻者' },
 });
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
-const marker = new maplibregl.Marker({ color: '#e8b04a' });
+const marker = new maplibregl.Marker({ color: '#e23b2e' });
 let picked = '';
 
+// 風格與日夜。「當地時間」會看目前選的地點現在是白天還是晚上，沒選地點時看這台電腦的時間。
+const saved = (k, ok, or) => { const v = localStorage.getItem(k); return ok(v) ? v : or; };
+let theme = saved('theme', (v) => Object.hasOwn(THEMES, v ?? ''), 'toy');
+let light = saved('light', (v) => ['day', 'night', 'auto'].includes(v), 'auto');
+let placeTz;
+let ready = false;
+
+function refresh() {
+  const hour = +new Intl.DateTimeFormat('en-GB', { timeZone: placeTz, hour: '2-digit', hourCycle: 'h23' }).format(Date.now());
+  const mode = light === 'auto' ? (hour >= 6 && hour < 18 ? 'day' : 'night') : light;
+  if (ready) applyTheme(map, THEMES[theme][mode]);
+  for (const b of document.querySelectorAll('#look button')) b.setAttribute('aria-pressed', String([theme, light].includes(b.value)));
+}
+const choice = (value, textContent) => Object.assign(document.createElement('button'), {
+  type: 'button', value, textContent,
+  onclick: () => {
+    if (value in THEMES) theme = value; else light = value;
+    localStorage.setItem('theme', theme);
+    localStorage.setItem('light', light);
+    refresh();
+  },
+});
+$('styles').append(...Object.entries(THEMES).map(([k, t]) => choice(k, t.name)));
+$('lights').append(choice('day', '白天'), choice('night', '夜晚'), choice('auto', '當地時間'));
+refresh();
+setInterval(() => light === 'auto' && refresh(), 5 * 60e3);
+
 map.on('load', () => {
-  const base = map.getStyle().layers;
   // 立體圖層要蓋住道路和路名，只讓地名浮在最上面
-  const places = base.filter((l) => l.type === 'symbol' && l['source-layer'] === 'place');
+  const places = map.getStyle().layers.filter((l) => l.type === 'symbol' && l['source-layer'] === 'place');
   for (const l of places) {
     map.moveLayer(l.id);
     map.setLayoutProperty(l.id, 'text-field', ZH_NAME);
-    map.setPaintProperty(l.id, 'text-color', '#eaf0f2');
-    map.setPaintProperty(l.id, 'text-halo-color', '#0b1a24');
-    map.setPaintProperty(l.id, 'text-halo-width', 1.4);
-    if (/state|province/.test(l.id)) map.setLayerZoomRange(l.id, 4, l.maxzoom ?? 24);
+    map.setLayoutProperty(l.id, 'icon-image', undefined);
   }
-  for (const l of base) {
-    if (l.type === 'background') map.setPaintProperty(l.id, 'background-color', '#12222c');
-    if (l.type === 'fill' && l['source-layer'] === 'water') map.setPaintProperty(l.id, 'fill-color', '#0b1a24');
+  for (const l of map.getStyle().layers) {
+    if (l.type === 'symbol' && l['source-layer'] === 'water_name') map.setLayoutProperty(l.id, 'text-field', ZH_NAME);
   }
   const labels = places[0]?.id;
 
@@ -65,16 +88,13 @@ map.on('load', () => {
   map.addLayer({
     id: 'slabs', type: 'fill-extrusion', source: 'countries', maxzoom: SLAB_MAX,
     paint: {
-      'fill-extrusion-color': ['case',
-        ['boolean', ['feature-state', 'picked'], false], '#e8b04a',
-        ['boolean', ['feature-state', 'hover'], false], '#6fa3b6', ['match', ['get', 'shade'], 0, '#2b4d5e', 1, '#335a69', 2, '#264453', '#3a6474']],
       'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 1, tall(260000), 3, tall(90000), SLAB_MAX, tall(4000)],
-      'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 3.5, 0.95, SLAB_MAX, 0],
+      'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 3.5, 1, SLAB_MAX, 0],
     },
   }, labels);
   map.addLayer({
     id: 'borders', type: 'line', source: 'countries',
-    paint: { 'line-color': '#7fa3b3', 'line-width': 0.7, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0, SLAB_MAX, 0.55] },
+    paint: { 'line-width': 1, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0, SLAB_MAX, 0.8] },
   }, labels);
 
   const src = Object.entries(map.getStyle().sources).find(([, s]) => s.type === 'vector')?.[0];
@@ -85,13 +105,13 @@ map.on('load', () => {
     map.addLayer({
       id: 'buildings', type: 'fill-extrusion', source: src, 'source-layer': 'building', minzoom: 13,
       paint: {
-        'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 5], 0, '#2a4656', 60, '#47707f', 200, '#8fb4bd'],
         'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, ['coalesce', ['get', 'render_height'], 5]],
         'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-        'fill-extrusion-opacity': 0.9,
       },
     }, labels);
   }
+  ready = true;
+  refresh();
   document.body.dataset.ready = '1';
 });
 
@@ -190,6 +210,8 @@ function renderPlace(place, params) {
   const now = place.chain.at(-1);
   $('title').textContent = now.zh;
   $('when').textContent = `${now.native !== now.zh ? `${now.native}　` : ''}當地時間 ${new Intl.DateTimeFormat('zh-TW', { timeZone: place.tz, dateStyle: 'long', timeStyle: 'short' }).format(Date.now())}`;
+  placeTz = place.tz;
+  refresh();
   highlight(place.cc);
   if (params.cc) return;
   $('crumbs').replaceChildren(...place.full.flatMap((c, i) => {
@@ -233,6 +255,8 @@ $('close').onclick = () => {
   $('panel').hidden = true;
   document.body.classList.remove('panel-open');
   marker.remove();
+  placeTz = undefined;
+  refresh();
   highlight('');
 };
 
